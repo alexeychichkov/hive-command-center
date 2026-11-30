@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#090d16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>HIVE // COMMAND</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --bg: #090d16; --card: #111827; --accent: #00f0ff; --green: #10b981; --text: #e2e8f0; --muted: #64748b; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', monospace; }
+    body { background: var(--bg); color: var(--text); padding: 16px; display: flex; flex-direction: column; height: 100vh; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 12px; margin-bottom: 16px; }
+    .title { font-size: 18px; font-weight: bold; color: var(--accent); letter-spacing: 2px; }
+    .status { font-size: 12px; color: var(--green); display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); }
+    .agents-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .agent-card { background: var(--card); border: 1px solid #1e293b; padding: 10px; border-radius: 8px; text-align: center; }
+    .agent-name { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .agent-state { font-size: 12px; font-weight: bold; color: var(--accent); }
+    .terminal { flex: 1; background: #05080f; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .log-item { font-size: 13px; line-height: 1.4; border-left: 2px solid var(--accent); padding-left: 8px; }
+    .log-meta { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+    .controls { display: flex; gap: 8px; }
+    input { flex: 1; background: var(--card); border: 1px solid #334155; color: var(--text); padding: 14px; border-radius: 8px; font-size: 14px; outline: none; }
+    input:focus { border-color: var(--accent); }
+    button { background: var(--accent); color: #000; border: none; padding: 0 20px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">HIVE // OS v0.1</div>
+    <div class="status"><div class="dot"></div>ONLINE</div>
+  </header>
+
+  <div class="agents-grid">
+    <div class="agent-card"><div class="agent-name">SCOUT-01</div><div class="agent-state">READY</div></div>
+    <div class="agent-card"><div class="agent-name">ANALYST-02</div><div class="agent-state">READY</div></div>
+    <div class="agent-card"><div class="agent-name">BUILDER-03</div><div class="agent-state">STANDBY</div></div>
+  </div>
+
+  <div class="terminal" id="terminal"></div>
+
+  <div class="controls">
+    <input type="text" id="directiveInput" placeholder="Ввести директиву для Улья..." />
+    <button onclick="sendDirective()">ПУСК</button>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://rswsjwkxxjgjbdmpuxfs.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_9-cDtp3dOfPCfCbtWyajEg_Ksheo5CT';
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const terminal = document.getElementById('terminal');
+
+    function renderLog(log) {
+      const time = new Date(log.created_at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      div.innerHTML = `<div class="log-meta">[${time}] ${log.agent_name}</div><div>${log.message}</div>`;
+      terminal.appendChild(div);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    async function loadLogs() {
+      const { data } = await db.from('hive_logs').select('*').order('created_at', { ascending: true }).limit(50);
+      if (data) data.forEach(renderLog);
+    }
+
+    async function sendDirective() {
+      const input = document.getElementById('directiveInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      await db.from('hive_tasks').insert([{ directive: text }]);
+      await db.from('hive_logs').insert([{ agent_name: 'ARCHITECT', message: `Директива принята: "${text}"` }]);
+    }
+
+    db.channel('hive-stream')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'hive_logs' }, payload => {
+        renderLog(payload.new);
+      })
+      .subscribe();
+
+    loadLogs();
+  </script>
+</body>
+</html>
