@@ -1,1 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HIVE // COMMAND</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; }
+    body { background: #090d16; color: #e2e8f0; padding: 12px; display: flex; flex-direction: column; height: 100dvh; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 10px; margin-bottom: 12px; }
+    .title { font-size: 16px; font-weight: bold; color: #00f0ff; }
+    .status { font-size: 12px; color: #10b981; }
+    .agents { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .card { background: #111827; border: 1px solid #1e293b; padding: 8px; border-radius: 6px; text-align: center; }
+    .name { font-size: 10px; color: #64748b; }
+    .state { font-size: 11px; font-weight: bold; color: #00f0ff; margin-top: 2px; }
+    .term { flex: 1; background: #05080f; border: 1px solid #1e293b; border-radius: 6px; padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .log { font-size: 13px; border-left: 2px solid #00f0ff; padding-left: 8px; word-break: break-word; }
+    .meta { font-size: 10px; color: #64748b; }
+    .controls { display: flex; gap: 6px; }
+    input { flex: 1; background: #111827; border: 1px solid #334155; color: #fff; padding: 12px; border-radius: 6px; font-size: 14px; outline: none; }
+    button { background: #00f0ff; color: #000; border: none; padding: 0 16px; border-radius: 6px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">HIVE // OS v0.3</div>
+    <div class="status">● ONLINE</div>
+  </header>
+  <div class="agents">
+    <div class="card"><div class="name">SCOUT-01</div><div class="state">READY</div></div>
+    <div class="card"><div class="name">ANALYST-02</div><div class="state">READY</div></div>
+    <div class="card"><div class="name">BUILDER-03</div><div class="state">STANDBY</div></div>
+  </div>
+  <div class="term" id="terminal"></div>
+  <div class="controls">
+    <input type="text" id="cmd" placeholder="Директива Улью..." />
+    <button onclick="send()">ПУСК</button>
+  </div>
+  <script>
+    const BASE = 'https://rswsjwkxxjgjbdmpuxfs.supabase.co/rest/v1';
+    const KEY = 'sb_publishable_9-cDtp3d0fPCfCbtWyajEg_Ksheo5CT';
+    const HEADERS = { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+    const term = document.getElementById('terminal');
+    let lastCount = 0;
 
+    function render(rows) {
+      if (rows.length === lastCount) return;
+      lastCount = rows.length;
+      term.innerHTML = '';
+      rows.forEach(r => {
+        const t = new Date(r.created_at).toLocaleTimeString('ru-RU');
+        term.innerHTML += `<div class="log"><div class="meta">[${t}] ${r.agent_name}</div><div>${r.message}</div></div>`;
+      });
+      term.scrollTop = term.scrollHeight;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(BASE + '/hive_logs?select=*&order=created_at.asc', { headers: HEADERS });
+        const data = await res.json();
+        if (Array.isArray(data)) render(data);
+        else term.innerHTML = '<div class="log">Ошибка базы: ' + JSON.stringify(data) + '</div>';
+      } catch (e) {
+        term.innerHTML = '<div class="log">Ошибка сети: ' + e.message + '</div>';
+      }
+    }
+
+    async function send() {
+      const inp = document.getElementById('cmd');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      await fetch(BASE + '/hive_tasks', { method: 'POST', headers: HEADERS, body: JSON.stringify({ directive: txt }) });
+      await fetch(BASE + '/hive_logs', { method: 'POST', headers: HEADERS, body: JSON.stringify({ agent_name: 'ARCHITECT', message: txt }) });
+      load();
+    }
+
+    load();
+    setInterval(load, 3000);
+  </script>
+</body>
+</html>
