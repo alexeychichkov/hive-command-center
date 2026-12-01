@@ -3,7 +3,7 @@ import json
 import urllib.request
 
 SB_URL = 'https://rswsjwkxxjgjbdmpuxfs.supabase.co/rest/v1'
-SB_KEY = 'sb_publishable_9-cDtp3d0fPCfCbtWyajEg_Ksheo5CT'
+SB_KEY = 'sb_publishable_9-cDtp3dOfPCfCbtWyajEg_Ksheo5CT'
 
 SB_HEADERS = {
     'apikey': SB_KEY,
