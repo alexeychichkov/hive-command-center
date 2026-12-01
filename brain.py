@@ -2,7 +2,7 @@ import os
 import json
 import urllib.request
 
-SB_URL = 'SB_URL = 'https://rswsjwkxxjgjbdmpuxfs.supabase.co/rest/v1'
+SB_URL = 'https://rswsjwkxxjgjbdmpuxfs.supabase.co/rest/v1'
 SB_KEY = 'sb_publishable_9-cDtp3d0fPCfCbtWyajEg_Ksheo5CT'
 GROQ_KEY = os.environ.get('GROQ_API_KEY')
 
